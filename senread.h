@@ -243,6 +243,30 @@ int readPosition10(int Track, int noise) {
   return last_value; // คืนค่า 0 - 9000 (กึ่งกลางคือ 4500)
 }
 
+int readPosition12(int Track, int noise) {
+  unsigned char i, online = 0;
+  unsigned long avg = 0;
+  unsigned int sum = 0;
+  static int last_value = 0;
+  
+  ReadCalibrate();
+  for (i = 0; i < 12; i++) {
+    int values = F[i + 2]; // ขยับจุดเริ่มไปที่ F[3]
+    if (values > Track) online = 1;
+    if (values > noise) {
+      avg += (long)(values) * (i * 1000);
+      sum += values;
+    }
+  }
+  if (!online) {
+    if (last_value < 6000) return 0;
+    else return 12000;
+  }
+  last_value = avg / sum;
+  return last_value; // คืนค่า 0 - 9000 (กึ่งกลางคือ 4500)
+}
+
+
 int readPosition_DashLine(int Track, int noise) {
   unsigned char i, online = 0;
   unsigned long avg = 0;
@@ -296,11 +320,138 @@ void PID(int Speed, float Kp, float Kd) {
   Motor(LeftPower, RightPower); // สั่งมอเตอร์หมุน
 }
 
+void PID6(int Speed, float Kp, float Kd) {
+  int Pos = readPosition6(250, 50); 
+  int Error = Pos - 2500;          
+  
+  int PID_Value = (Kp * Error) + (Kd * (Error - LastError)); 
+  LastError = Error; 
+  
+  int LeftPower = Speed + PID_Value; 
+  int RightPower = Speed - PID_Value;
+  
+  if (LeftPower > 100) LeftPower = 100;
+  if (LeftPower < 0) LeftPower = -25; 
+  if (RightPower > 100) RightPower = 100;
+  if (RightPower < 0) RightPower = -25;
+  
+  Motor(LeftPower, RightPower); 
+}
+
+// PID สำหรับ 8 เซนเซอร์ (กึ่งกลางคือ 3500)
+void PID8(int Speed, float Kp, float Kd) {
+  int Pos = readPosition8(250, 50); 
+  int Error = Pos - 3500;          
+  
+  int PID_Value = (Kp * Error) + (Kd * (Error - LastError)); 
+  LastError = Error; 
+  
+  int LeftPower = Speed + PID_Value; 
+  int RightPower = Speed - PID_Value;
+  
+  if (LeftPower > 100) LeftPower = 100;
+  if (LeftPower < 0) LeftPower = -25; 
+  if (RightPower > 100) RightPower = 100;
+  if (RightPower < 0) RightPower = -25;
+  
+  Motor(LeftPower, RightPower); 
+}
+
+// PID สำหรับ 10 เซนเซอร์ (กึ่งกลางคือ 4500)
+void PID10(int Speed, float Kp, float Kd) {
+  int Pos = readPosition10(250, 50); 
+  int Error = Pos - 4500;   
+
+  if (abs(Error)==4500 ){
+    Error = 0;
+  }
+
+  // Serial.println(Error);
+  int PID_Value = (Kp * Error) + (Kd * (Error - LastError)); 
+  LastError = Error; 
+  
+  int LeftPower = Speed + PID_Value; 
+  int RightPower = Speed - PID_Value;
+  
+  if (LeftPower > 100) LeftPower = 100;
+  if (LeftPower < 0) LeftPower = -25; 
+  if (RightPower > 100) RightPower = 100;
+  if (RightPower < 0) RightPower = -25;
+  
+  Motor(LeftPower, RightPower); 
+}
+
+void PID12(int Speed, float Kp, float Kd) {
+  int Pos = readPosition12(250, 50); 
+  int Error = Pos - 5500;   
+
+  if (abs(Error)>=3500 ){
+    Error = 0;
+  }
+
+  // Serial.println(Error);
+  int PID_Value = (Kp * Error) + (Kd * (Error - LastError)); 
+  LastError = Error; 
+  
+  int LeftPower = Speed + PID_Value; 
+  int RightPower = Speed - PID_Value;
+  
+  if (LeftPower > 100) LeftPower = 100;
+  if (LeftPower < 0) LeftPower = -25; 
+  if (RightPower > 100) RightPower = 100;
+  if (RightPower < 0) RightPower = -25;
+  
+  Motor(LeftPower, RightPower); 
+}
+
+// PID สำหรับวิ่งเส้นประ (อ่าน 16 เซนเซอร์ แต่ใช้ฟังก์ชัน DashLine ที่หลุดเส้นแล้ววิ่งตรง)
+void PID_DashLine(int Speed, float Kp, float Kd) {
+  int Pos = readPosition_DashLine(250, 50); 
+  int Error = Pos - 7500; // 16 เซนเซอร์ กึ่งกลางคือ 7500 เท่าเดิม
+  
+  int PID_Value = (Kp * Error) + (Kd * (Error - LastError)); 
+  LastError = Error; 
+  
+  int LeftPower = Speed + PID_Value; 
+  int RightPower = Speed - PID_Value;
+  
+  if (LeftPower > 100) LeftPower = 100;
+  if (LeftPower < 0) LeftPower = -25; 
+  if (RightPower > 100) RightPower = 100;
+  if (RightPower < 0) RightPower = -25;
+  
+  Motor(LeftPower, RightPower); 
+}
+
 void TrackTime(int Speed, float Kp, float Kd, int TotalTime) {
   unsigned long StartTime = millis();          // บันทึกเวลาเริ่มต้น
   unsigned long EndTime = StartTime + TotalTime; // คำนวณเวลาเป้าหมาย
   while (millis() <= EndTime) {                // ตราบใดที่เวลายังไม่ถึงเป้าหมาย
     PID(Speed, Kp, Kd);                        // ให้วิ่งตามเส้นต่อไปเรื่อยๆ
+  }
+}
+
+void TrackTime6(int Speed, float Kp, float Kd, int TotalTime) {
+  unsigned long StartTime = millis();          // บันทึกเวลาเริ่มต้น
+  unsigned long EndTime = StartTime + TotalTime; // คำนวณเวลาเป้าหมาย
+  while (millis() <= EndTime) {                // ตราบใดที่เวลายังไม่ถึงเป้าหมาย
+    PID6(Speed, Kp, Kd);                        // ให้วิ่งตามเส้นต่อไปเรื่อยๆ
+  }
+}
+
+void TrackTime8(int Speed, float Kp, float Kd, int TotalTime) {
+  unsigned long StartTime = millis();          // บันทึกเวลาเริ่มต้น
+  unsigned long EndTime = StartTime + TotalTime; // คำนวณเวลาเป้าหมาย
+  while (millis() <= EndTime) {                // ตราบใดที่เวลายังไม่ถึงเป้าหมาย
+    PID8(Speed, Kp, Kd);                        // ให้วิ่งตามเส้นต่อไปเรื่อยๆ
+  }
+}
+
+void TrackTime10(int Speed, float Kp, float Kd, int TotalTime) {
+  unsigned long StartTime = millis();          // บันทึกเวลาเริ่มต้น
+  unsigned long EndTime = StartTime + TotalTime; // คำนวณเวลาเป้าหมาย
+  while (millis() <= EndTime) {                // ตราบใดที่เวลายังไม่ถึงเป้าหมาย
+    PID10(Speed, Kp, Kd);                        // ให้วิ่งตามเส้นต่อไปเรื่อยๆ
   }
 }
 
